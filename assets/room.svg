@@ -7,8 +7,8 @@
       <rect x="348" y="102" width="174" height="84"/>
     </clipPath>
     <linearGradient id="sky-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#49576e"/>
-      <stop offset="100%" stop-color="#7c8ea8"/>
+      <stop offset="0%" stop-color="#10172b"/>
+      <stop offset="100%" stop-color="#1e2948"/>
     </linearGradient>
   </defs>
 
@@ -23,7 +23,7 @@
   <rect x="80" y="48" width="176" height="130" fill="#121621"/>
   <g clip-path="url(#win-clip)">
     <rect x="86" y="54" width="164" height="118" fill="url(#sky-grad)"/>
-    <rect x="96" y="74" width="38" height="10" fill="#eef2f7"/><rect x="104" y="67" width="20" height="8" fill="#eef2f7"/><rect x="136" y="96" width="46" height="12" fill="#eef2f7"/><rect x="148" y="88" width="22" height="9" fill="#eef2f7"/><rect x="166" y="126" width="40" height="10" fill="#eef2f7"/><rect x="176" y="119" width="20" height="8" fill="#eef2f7"/>
+    <rect x="96" y="74" width="38" height="10" fill="#5b677e"/><rect x="104" y="67" width="20" height="8" fill="#5b677e"/><rect x="136" y="96" width="46" height="12" fill="#5b677e"/><rect x="148" y="88" width="22" height="9" fill="#5b677e"/><rect x="166" y="126" width="40" height="10" fill="#5b677e"/><rect x="176" y="119" width="20" height="8" fill="#5b677e"/><rect x="105" y="100" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="120" y="128" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="146" y="146" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="174" y="152" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="206" y="140" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="226" y="118" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="190" y="92" width="2" height="9" fill="#89c4f4" opacity="0.85"/>
   </g>
   <rect x="165" y="54" width="6" height="118" fill="#121621"/>
   <rect x="86" y="110" width="164" height="6" fill="#121621"/>
@@ -38,8 +38,8 @@
   <!-- Clock -->
   <circle cx="720" cy="72" r="25" fill="#121621"/>
   <circle cx="720" cy="72" r="21" fill="#efe6cf"/>
-  <line x1="720" y1="72" x2="731.0" y2="71.4" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="720" y1="72" x2="710.6" y2="59.1" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="719.3" y2="83.0" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="730.7" y2="60.1" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
   <circle cx="720" cy="72" r="2.5" fill="#151926"/>
 
   <!-- Potted plant -->
@@ -66,7 +66,7 @@
   <rect x="424" y="194" width="22" height="6" fill="#3d4455"/>
   <g clip-path="url(#mon-clip)">
     <g>
-      <text x="355" y="118" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#d2a8ff">$ git log --oneline</text><text x="355" y="131" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: fix: organize pro</text><text x="355" y="144" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Add GitHub Action</text><text x="355" y="157" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update print stat</text><text x="355" y="170" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update README wit</text><text x="355" y="183" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: fix(windows): fix </text><text x="355" y="196" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: docs: update READM</text><text x="355" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: ci: build the macO</text><text x="355" y="222" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#d2a8ff">$ git log --oneline</text><text x="355" y="235" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: fix: organize pro</text><text x="355" y="248" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Add GitHub Action</text><text x="355" y="261" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update print stat</text><text x="355" y="274" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update README wit</text><text x="355" y="287" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: fix(windows): fix </text><text x="355" y="300" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: docs: update READM</text><text x="355" y="313" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: ci: build the macO</text>
+      <text x="355" y="118" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#d2a8ff">$ git log --oneline</text><text x="355" y="131" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: fix: organize pro</text><text x="355" y="144" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Add GitHub Action</text><text x="355" y="157" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update print stat</text><text x="355" y="170" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update README wit</text><text x="355" y="183" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update README to </text><text x="355" y="196" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Fix README image </text><text x="355" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: fix(windows): fix </text><text x="355" y="222" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#d2a8ff">$ git log --oneline</text><text x="355" y="235" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: fix: organize pro</text><text x="355" y="248" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Add GitHub Action</text><text x="355" y="261" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update print stat</text><text x="355" y="274" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update README wit</text><text x="355" y="287" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Update README to </text><text x="355" y="300" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">Shaudars: Fix README image </text><text x="355" y="313" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9.2" fill="#7ee787">retehic: fix(windows): fix </text>
       <animateTransform attributeName="transform" type="translate" from="0 0" to="0 -104" dur="15.2s" repeatCount="indefinite"/>
     </g>
   </g>
@@ -86,7 +86,7 @@
   <!-- Shelves & books -->
   <rect x="638" y="136" width="164" height="8" fill="#704c31"/>
   <rect x="638" y="186" width="164" height="8" fill="#704c31"/>
-  <g><title>Python</title><rect x="646" y="102" width="14" height="34" fill="#3572A5"/><rect x="648" y="107" width="10" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>Swift</title><rect x="666" y="98" width="18" height="38" fill="#F05138"/><rect x="668" y="103" width="14" height="4" fill="#ffffff" opacity="0.28"/></g>
+  <g><title>Swift</title><rect x="646" y="102" width="14" height="34" fill="#F05138"/><rect x="648" y="107" width="10" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>JavaScript</title><rect x="666" y="98" width="18" height="38" fill="#f1e05a"/><rect x="668" y="103" width="14" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>Python</title><rect x="686" y="108" width="10" height="28" fill="#3572A5"/><rect x="688" y="113" width="6" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>CSS</title><rect x="706" y="102" width="14" height="34" fill="#663399"/><rect x="708" y="107" width="10" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>HTML</title><rect x="726" y="98" width="18" height="38" fill="#e34c26"/><rect x="728" y="103" width="14" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>Rust</title><rect x="746" y="108" width="10" height="28" fill="#dea584"/><rect x="748" y="113" width="6" height="4" fill="#ffffff" opacity="0.28"/></g><g><title>Shell</title><rect x="766" y="102" width="14" height="34" fill="#89e051"/><rect x="768" y="107" width="10" height="4" fill="#ffffff" opacity="0.28"/></g>
 
   <!-- Sleeping cat -->
   <rect x="652" y="266" width="28" height="6" fill="#d99450"/>

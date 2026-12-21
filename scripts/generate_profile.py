@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate pixel-terminal GitHub profile SVGs with zero external dependencies."""
+"""Generate pixel-terminal GitHub profile SVGs from live GitHub & weather data."""
 
 from __future__ import annotations
 
@@ -7,9 +7,10 @@ import base64
 import hashlib
 import html
 import json
+import math
 import os
 import textwrap
-import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,16 +18,12 @@ from zoneinfo import ZoneInfo
 
 CONFIG = {
     "username": os.environ.get("GH_USERNAME", "Shaudars"),
-    "display_name": "Shauda",
-    "wall_sign": "SHAUDA",
-    "location": "Latvia",
-    "lat": 56.9496,   # Riga
-    "lon": 24.1052,
-    "timezone": "Europe/Riga",
-    "bio_override": "Swift developer. Working on retehic right now.",
-    "max_projects": 2,  # change to 4 for two rows
+    # Fallback coordinates/timezone only used if GitHub profile location is blank or cannot be geocoded
+    "fallback_lat": 56.9496,
+    "fallback_lon": 24.1052,
+    "fallback_timezone": "Europe/Riga",
+    "max_projects": 4,
     "heatmap_weeks": 26,
-    "extra_languages": [],  # e.g. [("Python", "#3572a5"), ("SQL", "#e38c00")]
     "out_dir": "assets",
 }
 
@@ -71,6 +68,18 @@ def esc(value: object) -> str:
     return html.escape(str(value or ""), quote=True)
 
 
+def plural(n: int, singular: str, plural_form: str) -> str:
+    return f"{n} {singular if n == 1 else plural_form}"
+
+
+def format_stat(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}M".replace(".0M", "M")
+    if n >= 10_000:
+        return f"{n / 1_000:.1f}K".replace(".0K", "K")
+    return str(n)
+
+
 def http_json(url: str, data: dict | None = None, headers: dict | None = None) -> dict | list:
     req_headers = {"User-Agent": "profile-readme-svg-generator"}
     if headers:
@@ -82,6 +91,14 @@ def http_json(url: str, data: dict | None = None, headers: dict | None = None) -
     req = urllib.request.Request(url, data=body, headers=req_headers)
     with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def graphql(query: str, variables: dict | None = None) -> dict:
+    headers = {"Authorization": f"Bearer {TOKEN}"} if TOKEN else {}
+    res = http_json("https://api.github.com/graphql", {"query": query, "variables": variables or {}}, headers)
+    if "errors" in res:
+        raise RuntimeError(f"GitHub GraphQL errors: {res['errors']}")
+    return res["data"]
 
 
 def fetch_avatar_data_uri(url: str) -> str | None:
@@ -97,15 +114,37 @@ def fetch_avatar_data_uri(url: str) -> str | None:
         return None
 
 
-def fetch_weather() -> tuple[str, bool]:
-    """Return (condition, is_day) using Open-Meteo WMO codes."""
+def resolve_location_geo(location: str) -> tuple[float, float, str]:
+    """Resolve a GitHub profile location string to (lat, lon, timezone) via Open-Meteo Geocoding."""
+    fallback = (CONFIG["fallback_lat"], CONFIG["fallback_lon"], CONFIG["fallback_timezone"])
+    query_loc = (location or "").strip()
+    if not query_loc:
+        return fallback
     try:
-        url = (
-            "https://api.open-meteo.com/v1/forecast"
-            f"?latitude={CONFIG['lat']}&longitude={CONFIG['lon']}"
-            f"&current=weather_code,is_day&timezone={CONFIG['timezone']}"
-        )
-        res = http_json(url)
+        qs = urllib.parse.urlencode({"name": query_loc, "count": 1, "language": "en", "format": "json"})
+        res = http_json(f"https://geocoding-api.open-meteo.com/v1/search?{qs}")
+        results = res.get("results") or []
+        if results:
+            top = results[0]
+            lat = float(top["latitude"])
+            lon = float(top["longitude"])
+            tz = str(top.get("timezone") or fallback[2])
+            return lat, lon, tz
+    except Exception:
+        pass
+    return fallback
+
+
+def fetch_weather(lat: float, lon: float, tz_name: str) -> tuple[str, bool]:
+    """Return (condition, is_day) using Open-Meteo live WMO weather codes."""
+    try:
+        qs = urllib.parse.urlencode({
+            "latitude": lat,
+            "longitude": lon,
+            "current": "weather_code,is_day",
+            "timezone": tz_name,
+        })
+        res = http_json(f"https://api.open-meteo.com/v1/forecast?{qs}")
         cur = res.get("current", {})
         code = int(cur.get("weather_code", 2))
         is_day = bool(cur.get("is_day", 1))
@@ -122,18 +161,18 @@ def fetch_weather() -> tuple[str, bool]:
         return "cloudy", True
 
 
-def local_now() -> datetime:
+def local_now(tz_name: str) -> datetime:
     try:
-        return datetime.now(ZoneInfo(CONFIG["timezone"]))
+        return datetime.now(ZoneInfo(tz_name))
     except Exception:
         return datetime.now(timezone(timedelta(hours=2)))
 
 
-def fetch_github_data(username: str) -> dict:
-    headers = {"Authorization": f"Bearer {TOKEN}"} if TOKEN else {}
+def fetch_github_profile(username: str) -> dict:
     query = """
     query($login: String!) {
       user(login: $login) {
+        id
         name
         login
         bio
@@ -155,7 +194,14 @@ def fetch_github_data(username: str) -> dict:
             url
             stargazerCount
             isArchived
+            pushedAt
             primaryLanguage { name color }
+            languages(first: 10, orderBy: { field: SIZE, direction: DESC }) {
+              edges {
+                size
+                node { name color }
+              }
+            }
           }
         }
         pinnedItems(first: 6, types: REPOSITORY) {
@@ -165,11 +211,14 @@ def fetch_github_data(username: str) -> dict:
               description
               url
               stargazerCount
+              isArchived
+              pushedAt
               primaryLanguage { name color }
             }
           }
         }
         contributionsCollection {
+          contributionYears
           totalCommitContributions
           restrictedContributionsCount
           contributionCalendar {
@@ -177,6 +226,7 @@ def fetch_github_data(username: str) -> dict:
             weeks {
               contributionDays {
                 date
+                weekday
                 contributionCount
                 contributionLevel
               }
@@ -186,67 +236,176 @@ def fetch_github_data(username: str) -> dict:
       }
     }
     """
-    res = http_json("https://api.github.com/graphql", {"query": query, "variables": {"login": username}}, headers)
-    if "errors" in res:
-        raise RuntimeError(f"GitHub GraphQL errors: {res['errors']}")
-    return res["data"]["user"]
+    return graphql(query, {"login": username})["user"]
 
 
-def fetch_recent_commits(username: str, repo_names: list[str], limit: int = 8) -> list[str]:
-    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json"} if TOKEN else {}
-    commits: list[str] = []
+def fetch_all_time_contributions(username: str, years: list[int], current_year: int) -> tuple[int, list[dict], int]:
+    """Fetch contributions across every active year for true all-time commits, streaks, and current-year total."""
+    unique_years = sorted(set(years) | {current_year})
+    blocks = []
+    for y in unique_years:
+        blocks.append(
+            f'y{y}: contributionsCollection(from: "{y}-01-01T00:00:00Z", to: "{y}-12-31T23:59:59Z") {{\n'
+            "  totalCommitContributions\n"
+            "  restrictedContributionsCount\n"
+            "  contributionCalendar {\n"
+            "    totalContributions\n"
+            "    weeks {\n"
+            "      contributionDays {\n"
+            "        date\n"
+            "        contributionCount\n"
+            "      }\n"
+            "    }\n"
+            "  }\n"
+            "}"
+        )
+    query = f"query($login: String!) {{\n  user(login: $login) {{\n" + "\n".join(blocks) + "\n  }\n}"
+    user_years = graphql(query, {"login": username})["user"]
 
+    all_time_commits = 0
+    days_by_date: dict[str, dict] = {}
+    this_year_total = 0
+
+    for y in unique_years:
+        coll = user_years.get(f"y{y}") or {}
+        all_time_commits += int(coll.get("totalCommitContributions", 0))
+        all_time_commits += int(coll.get("restrictedContributionsCount", 0))
+        cal = coll.get("contributionCalendar") or {}
+        if y == current_year:
+            this_year_total = int(cal.get("totalContributions", 0))
+        for w in cal.get("weeks") or []:
+            for d in w.get("contributionDays") or []:
+                date_str = d["date"]
+                # Keep the higher count if year boundaries overlap on the same date
+                prev = days_by_date.get(date_str)
+                if prev is None or d["contributionCount"] > prev["contributionCount"]:
+                    days_by_date[date_str] = d
+
+    all_days = [days_by_date[k] for k in sorted(days_by_date)]
+    return all_time_commits, all_days, this_year_total
+
+
+def fetch_recent_commits(username: str, user_id: str, limit: int = 7) -> list[str]:
+    """Fetch the user's real latest commits across owned public repos, excluding automated bot commits."""
+    query = """
+    query($login: String!, $uid: ID!) {
+      user(login: $login) {
+        repositories(
+          first: 15
+          ownerAffiliations: OWNER
+          isFork: false
+          privacy: PUBLIC
+          orderBy: { field: PUSHED_AT, direction: DESC }
+        ) {
+          nodes {
+            name
+            defaultBranchRef {
+              target {
+                ... on Commit {
+                  history(first: 10, author: { id: $uid }) {
+                    nodes {
+                      messageHeadline
+                      committedDate
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    """
+    entries: list[tuple[str, str, str]] = []
     try:
-        events = http_json(f"https://api.github.com/users/{username}/events/public?per_page=30", headers=headers)
-        for ev in events:
-            if ev.get("type") != "PushEvent":
-                continue
-            repo_short = ev.get("repo", {}).get("name", "").split("/")[-1]
-            for c in ev.get("payload", {}).get("commits", []):
-                msg = (c.get("message") or "").splitlines()[0].strip()
-                if msg:
-                    commits.append(f"{repo_short}: {msg}")
-                if len(commits) >= limit:
-                    return commits
+        data = graphql(query, {"login": username, "uid": user_id})
+        repos = data["user"]["repositories"]["nodes"] or []
+        for repo in repos:
+            repo_name = repo["name"]
+            ref = repo.get("defaultBranchRef") or {}
+            target = ref.get("target") or {}
+            history = (target.get("history") or {}).get("nodes") or []
+            for commit in history:
+                msg = (commit.get("messageHeadline") or "").strip()
+                dt = commit.get("committedDate") or ""
+                if not msg or msg == "chore: update profile SVGs":
+                    continue
+                entries.append((dt, repo_name, msg))
     except Exception:
         pass
 
-    # Fallback: query latest commits directly from most recently pushed repos
-    for repo in repo_names[:3]:
-        if len(commits) >= limit:
-            break
-        try:
-            items = http_json(f"https://api.github.com/repos/{username}/{repo}/commits?per_page=4", headers=headers)
-            for item in items:
-                msg = (item.get("commit", {}).get("message") or "").splitlines()[0].strip()
-                if msg:
-                    commits.append(f"{repo}: {msg}")
-                if len(commits) >= limit:
-                    return commits
-        except Exception:
-            continue
-
-    return commits or [f"{username}: building cool stuff"]
+    entries.sort(key=lambda item: item[0], reverse=True)
+    return [f"{repo}: {msg}" for _, repo, msg in entries[:limit]]
 
 
-def compute_streaks(days: list[dict]) -> tuple[int, int]:
+def aggregate_languages(repos: list[dict]) -> list[tuple[str, str]]:
+    """Aggregate all languages across public non-fork repos, sorted by total code size descending."""
+    totals: dict[str, int] = {}
+    colors: dict[str, str] = {}
+    for repo in repos:
+        edges = ((repo.get("languages") or {}).get("edges") or [])
+        for edge in edges:
+            node = edge.get("node") or {}
+            name = node.get("name")
+            if not name:
+                continue
+            totals[name] = totals.get(name, 0) + int(edge.get("size", 0))
+            if node.get("color"):
+                colors[name] = node["color"]
+        if not edges:
+            pl = repo.get("primaryLanguage")
+            if pl and pl.get("name"):
+                totals.setdefault(pl["name"], 1)
+                if pl.get("color"):
+                    colors.setdefault(pl["name"], pl["color"])
+    ordered = sorted(totals.keys(), key=lambda k: totals[k], reverse=True)
+    return [(lang, colors.get(lang, "#8b949e")) for lang in ordered]
+
+
+def compute_streaks(all_days: list[dict], today_str: str) -> tuple[int, int]:
+    """Compute (current_streak, best_streak) across all historical contribution days up to today."""
+    valid_days = [d for d in all_days if d["date"] <= today_str]
     best = 0
     running = 0
-    for d in days:
+    for d in valid_days:
         if d.get("contributionCount", 0) > 0:
             running += 1
-            best = max(best, running)
+            if running > best:
+                best = running
         else:
             running = 0
 
     current = 0
-    idx = len(days) - 1
-    if idx >= 0 and days[idx].get("contributionCount", 0) == 0:
+    idx = len(valid_days) - 1
+    # If today has 0 contributions so far, count the ongoing streak ending yesterday
+    if idx >= 0 and valid_days[idx]["date"] == today_str and valid_days[idx].get("contributionCount", 0) == 0:
         idx -= 1
-    while idx >= 0 and days[idx].get("contributionCount", 0) > 0:
+    while idx >= 0 and valid_days[idx].get("contributionCount", 0) > 0:
         current += 1
         idx -= 1
     return current, best
+
+
+def build_bio(user: dict, repos: list[dict], languages: list[tuple[str, str]], username: str) -> str:
+    """Use the live GitHub profile bio; if blank, derive a factual summary from real repo activity."""
+    gh_bio = (user.get("bio") or "").strip()
+    if gh_bio:
+        return gh_bio
+
+    project_repos = [
+        r for r in repos
+        if not r.get("isArchived") and r["name"].lower() != username.lower()
+    ]
+    top_lang = languages[0][0] if languages else ""
+    latest_project = project_repos[0]["name"] if project_repos else ""
+
+    if top_lang and latest_project:
+        return f"{top_lang} developer · Working on {latest_project}."
+    if latest_project:
+        return f"Working on {latest_project}."
+    if top_lang:
+        return f"{top_lang} developer."
+    return ""
 
 
 def render_pixel_text(text: str, x: int, y: int, px: int = 5, fill: str = TEXT) -> str:
@@ -277,7 +436,7 @@ def make_identicon(seed: str, x: int, y: int, size: int, color_hex: str | None) 
     rects = [f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="10" fill="{bg}"/>']
     idx = 0
     for row in range(7):
-        for col in range(4):  # mirror horizontally across center column
+        for col in range(4):
             bit = (digest[idx // 8] >> (idx % 8)) & 1
             idx += 1
             if bit:
@@ -293,14 +452,21 @@ def make_identicon(seed: str, x: int, y: int, size: int, color_hex: str | None) 
     return "".join(rects)
 
 
-def render_room_svg(commits: list[str], languages: list[tuple[str, str]], weather: str, is_day: bool, now: datetime) -> str:
+def render_room_svg(
+    wall_sign: str,
+    commits: list[str],
+    languages: list[tuple[str, str]],
+    weather: str,
+    is_day: bool,
+    now: datetime,
+) -> str:
     # Wallpaper vertical stripes
     stripes = "".join(
         f'<rect x="{sx}" y="0" width="20" height="275" fill="#1e2438"/>'
         for sx in range(0, 860, 40)
     )
 
-    # Window sky based on weather + day/night
+    # Window sky based on live weather + day/night
     if not is_day:
         sky_top, sky_bot = "#10172b", "#1e2948"
     elif weather == "clear":
@@ -346,8 +512,7 @@ def render_room_svg(commits: list[str], languages: list[tuple[str, str]], weathe
             )
             weather_fx += flakes
 
-    # Clock hands
-    import math
+    # Clock hands (live local time)
     hr = (now.hour % 12) + now.minute / 60.0
     hr_ang = math.radians(hr * 30 - 90)
     mn_ang = math.radians(now.minute * 6 - 90)
@@ -355,7 +520,12 @@ def render_room_svg(commits: list[str], languages: list[tuple[str, str]], weathe
     hx, hy = cx + 11 * math.cos(hr_ang), cy + 11 * math.sin(hr_ang)
     mx, my = cx + 16 * math.cos(mn_ang), cy + 16 * math.sin(mn_ang)
 
-    # Monitor scrolling commits (seamless doubled cycle)
+    # Wall sign text scaling for arbitrary display names
+    sign_text = wall_sign.strip().upper()[:12]
+    sign_font_size = 25 if len(sign_text) <= 6 else (20 if len(sign_text) <= 9 else 16)
+    sign_spacing = 5 if len(sign_text) <= 6 else (3 if len(sign_text) <= 9 else 2)
+
+    # Monitor scrolling commits (real human commits, seamless doubled cycle)
     cycle_lines = ["$ git log --oneline"] + [c[:27] for c in commits[:7]]
     line_h = 13
     cycle_h = len(cycle_lines) * line_h
@@ -368,11 +538,10 @@ def render_room_svg(commits: list[str], languages: list[tuple[str, str]], weathe
             f'font-size="9.2" fill="{color}">{esc(text_line)}</text>'
         )
 
-    # Bookshelf (up to 7 on top shelf, 5 on bottom shelf)
+    # Bookshelf: up to 7 books on top shelf, 5 on bottom shelf (all real repo languages)
     fallback_colors = ["#e05a47", "#ebd25f", "#7a51b8", "#d29972", "#4aa3df", "#56d364", "#f0883e"]
     books_svg = []
-    book_list = (languages or [("Swift", "#f05138")])[:12]
-    for i, (lang, col) in enumerate(book_list):
+    for i, (lang, col) in enumerate(languages[:12]):
         shelf_y = 136 if i < 7 else 186
         slot = i if i < 7 else i - 7
         bw = 14 if i % 3 == 0 else (18 if i % 3 == 1 else 10)
@@ -427,7 +596,7 @@ def render_room_svg(commits: list[str], languages: list[tuple[str, str]], weathe
   <rect x="348" y="34" width="164" height="44" fill="#121621"/>
   <rect x="352" y="38" width="156" height="36" fill="#efe6cf"/>
   <text x="430" y="64" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace"
-        font-size="25" font-weight="800" letter-spacing="5" fill="#151926">{esc(CONFIG['wall_sign'])}</text>
+        font-size="{sign_font_size}" font-weight="800" letter-spacing="{sign_spacing}" fill="#151926">{esc(sign_text)}</text>
 
   <!-- Clock -->
   <circle cx="{cx}" cy="{cy}" r="25" fill="#121621"/>
@@ -494,16 +663,22 @@ def render_room_svg(commits: list[str], languages: list[tuple[str, str]], weathe
 </svg>'''
 
 
-def render_about_svg(user: dict, total_stars: int, avatar_uri: str | None) -> str:
-    name = CONFIG["display_name"] or user.get("name") or user["login"]
-    bio = CONFIG["bio_override"] or user.get("bio") or ""
-    loc = CONFIG["location"] or user.get("location") or ""
+def render_about_svg(user: dict, bio: str, total_stars: int, avatar_uri: str | None) -> str:
+    name = (user.get("name") or user["login"]).strip()
+    loc = (user.get("location") or "").strip()
     followers = user["followers"]["totalCount"]
     repos = user["repositories"]["totalCount"]
-    meta_parts = [p for p in [loc, f"{followers} followers", f"{repos} repositories", f"★ {total_stars} stars"] if p]
+    meta_parts = [
+        p for p in [
+            loc,
+            plural(followers, "follower", "followers"),
+            plural(repos, "repository", "repositories"),
+            f"★ {plural(total_stars, 'star', 'stars')}",
+        ] if p
+    ]
     meta = "  ·  ".join(meta_parts)
 
-    bio_lines = textwrap.wrap(bio, width=68)[:2]
+    bio_lines = textwrap.wrap(bio, width=68)[:2] if bio else []
     bio_svg = "".join(
         f'<text x="40" y="{118 + i * 20}" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" '
         f'font-size="14.5" fill="{TEXT_BODY}">{esc(line)}</text>'
@@ -533,9 +708,9 @@ def render_about_svg(user: dict, total_stars: int, avatar_uri: str | None) -> st
 
 def render_stats_svg(commits: int, prs: int, stars: int, best_streak: int) -> str:
     items = [
-        (str(commits), "COMMITS"),
-        (str(prs), "PULL REQS"),
-        (str(stars), "STARS"),
+        (format_stat(commits), "COMMITS"),
+        (format_stat(prs), "PULL REQS"),
+        (format_stat(stars), "STARS"),
         (f"{best_streak}D", "BEST STREAK"),
     ]
     blocks = []
@@ -553,45 +728,50 @@ def render_stats_svg(commits: int, prs: int, stars: int, best_streak: int) -> st
 
 
 def render_projects_svg(projects: list[dict]) -> str:
-    if not projects:
-        projects = [{"name": CONFIG["username"], "description": "A project in progress.", "stargazerCount": 0, "primaryLanguage": None}]
-
-    rows = (len(projects) + 1) // 2
+    single = len(projects) == 1
+    card_w = 858 if single else 422
     card_h = 148
     gap = 16
     top_pad = 50
+    rows = max(1, 1 if single else (len(projects) + 1) // 2)
     height = top_pad + rows * card_h + (rows - 1) * gap + 4
 
     cards = []
     for idx, repo in enumerate(projects):
-        col = idx % 2
-        row = idx // 2
-        x = 1 + col * (422 + gap)
+        col = 0 if single else (idx % 2)
+        row = 0 if single else (idx // 2)
+        x = 1 + col * (card_w + gap)
         y = top_pad + row * (card_h + gap)
         lang = repo.get("primaryLanguage") or {}
         lang_name = lang.get("name") or ""
         lang_color = lang.get("color")
 
-        desc_raw = repo.get("description") or "A project in progress."
-        lines = textwrap.wrap(desc_raw, width=32)[:3]
-        if len(textwrap.wrap(desc_raw, width=32)) > 3:
-            lines[-1] = lines[-1][:29].rstrip() + "..."
+        desc_raw = (repo.get("description") or "").strip()
+        wrap_w = 88 if single else 34
+        wrapped = textwrap.wrap(desc_raw, width=wrap_w) if desc_raw else []
+        lines = wrapped[:3]
+        if len(wrapped) > 3:
+            lines[-1] = lines[-1][: wrap_w - 3].rstrip() + "..."
         desc_svg = "".join(
             f'<text x="{x + 112}" y="{y + 62 + li * 16}" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" '
-            f'font-size="12.2" fill="{TEXT_DIM}">{esc(line)}</text>'
+            f'font-size="12.5" fill="{TEXT_DIM}">{esc(line)}</text>'
             for li, line in enumerate(lines)
         )
 
         lang_svg = ""
         if lang_name:
+            text_right = x + card_w - 22
+            est_w = max(24, int(len(lang_name) * 6.8))
+            dot_x = text_right - est_w - 16
             lang_svg = (
-                f'<rect x="{x + 338}" y="{y + 117}" width="10" height="10" rx="2" fill="{esc(lang_color or TEXT_DIM)}"/>'
-                f'<text x="{x + 354}" y="{y + 126}" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" '
+                f'<rect x="{dot_x}" y="{y + 117}" width="10" height="10" rx="2" fill="{esc(lang_color or TEXT_DIM)}"/>'
+                f'<text x="{text_right}" y="{y + 126}" text-anchor="end" '
+                f'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" '
                 f'font-size="11.5" fill="{TEXT_DIM}">{esc(lang_name)}</text>'
             )
 
         cards.append(
-            f'<rect x="{x}" y="{y}" width="422" height="{card_h}" rx="12" fill="{BG_CARD}" stroke="{BORDER}" stroke-width="1.5"/>'
+            f'<rect x="{x}" y="{y}" width="{card_w}" height="{card_h}" rx="12" fill="{BG_CARD}" stroke="{BORDER}" stroke-width="1.5"/>'
             f'{make_identicon(repo["name"], x + 18, y + 36, 76, lang_color)}'
             f'<text x="{x + 112}" y="{y + 40}" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" '
             f'font-size="15.5" font-weight="700" fill="{TEXT}">{esc(repo["name"])}</text>'
@@ -611,26 +791,28 @@ def render_projects_svg(projects: list[dict]) -> str:
 </svg>'''
 
 
-def render_activity_svg(days: list[dict], current_streak: int, best_streak: int, total_year: int) -> str:
+def render_activity_svg(
+    weeks: list[dict],
+    current_streak: int,
+    best_streak: int,
+    this_year_total: int,
+    year_num: int,
+) -> str:
     weeks_count = CONFIG["heatmap_weeks"]
-    tail = days[-(weeks_count * 7):]
-    # Pad start so columns align cleanly to 7 rows
+    recent_weeks = weeks[-weeks_count:]
     cell = 14
     gap = 4
     start_x, start_y = 36, 56
     rects = []
-    for i, d in enumerate(tail):
-        col = i // 7
-        row = i % 7
-        fill = HEAT_COLORS.get(d.get("contributionLevel", "NONE"), HEAT_COLORS["NONE"])
-        rects.append(
-            f'<rect x="{start_x + col * (cell + gap)}" y="{start_y + row * (cell + gap)}" '
-            f'width="{cell}" height="{cell}" rx="2" fill="{fill}">'
-            f'<title>{esc(d.get("date", ""))}: {d.get("contributionCount", 0)}</title></rect>'
-        )
-
-    def day_label(n: int) -> str:
-        return f"{n} day" if n == 1 else f"{n} days"
+    for col, week in enumerate(recent_weeks):
+        for d in week.get("contributionDays") or []:
+            row = int(d.get("weekday", 0))
+            fill = HEAT_COLORS.get(d.get("contributionLevel", "NONE"), HEAT_COLORS["NONE"])
+            rects.append(
+                f'<rect x="{start_x + col * (cell + gap)}" y="{start_y + row * (cell + gap)}" '
+                f'width="{cell}" height="{cell}" rx="2" fill="{fill}">'
+                f'<title>{esc(d.get("date", ""))}: {d.get("contributionCount", 0)}</title></rect>'
+            )
 
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="860" height="205" viewBox="0 0 860 205">
   <rect x="1" y="1" width="858" height="203" rx="12" fill="{BG_CARD}" stroke="{BORDER}" stroke-width="1.5"/>
@@ -639,15 +821,48 @@ def render_activity_svg(days: list[dict], current_streak: int, best_streak: int,
   {''.join(rects)}
   <g transform="translate(540, 68)">
     <text x="0" y="0" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10.5" letter-spacing="1" fill="{TEXT_DIM}">CURRENT STREAK</text>
-    <text x="0" y="21" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="{TEXT}">{esc(day_label(current_streak))}</text>
+    <text x="0" y="21" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="{TEXT}">{esc(plural(current_streak, "day", "days"))}</text>
 
     <text x="0" y="52" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10.5" letter-spacing="1" fill="{TEXT_DIM}">BEST STREAK</text>
-    <text x="0" y="73" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="{TEXT}">{esc(day_label(best_streak))}</text>
+    <text x="0" y="73" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="{TEXT}">{esc(plural(best_streak, "day", "days"))}</text>
 
-    <text x="0" y="104" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10.5" letter-spacing="1" fill="{TEXT_DIM}">THIS YEAR</text>
-    <text x="0" y="125" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="{TEXT}">{total_year}</text>
+    <text x="0" y="104" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10.5" letter-spacing="1" fill="{TEXT_DIM}">THIS YEAR ({year_num})</text>
+    <text x="0" y="125" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="{TEXT}">{this_year_total}</text>
   </g>
 </svg>'''
+
+
+def select_projects(pinned: list[dict], repos: list[dict], username: str) -> list[dict]:
+    """Select pinned repos first, then active non-profile public repos sorted by stars and recency."""
+    seen: set[str] = set()
+    projects: list[dict] = []
+
+    for r in pinned:
+        if r.get("isArchived") or r["name"] in seen:
+            continue
+        seen.add(r["name"])
+        projects.append(r)
+        if len(projects) >= CONFIG["max_projects"]:
+            return projects
+
+    candidates = [
+        r for r in repos
+        if not r.get("isArchived")
+        and r["name"] not in seen
+        and r["name"].lower() != username.lower()
+    ]
+    candidates.sort(key=lambda r: (r.get("stargazerCount", 0), r.get("pushedAt") or ""), reverse=True)
+
+    for r in candidates:
+        seen.add(r["name"])
+        projects.append(r)
+        if len(projects) >= CONFIG["max_projects"]:
+            break
+
+    # Only fall back to the profile repo itself if the user has zero other public repos
+    if not projects and repos:
+        projects.append(repos[0])
+    return projects
 
 
 def main() -> None:
@@ -655,52 +870,54 @@ def main() -> None:
     out_dir = Path(CONFIG["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    user = fetch_github_data(username)
+    user = fetch_github_profile(username)
     repos = user["repositories"]["nodes"] or []
     pinned = [n for n in (user.get("pinnedItems", {}).get("nodes") or []) if n]
 
-    # Pick pinned first, then top up from most recently pushed repos
-    seen = set()
-    projects = []
-    for r in pinned + repos:
-        if r["name"] in seen:
-            continue
-        seen.add(r["name"])
-        projects.append(r)
-        if len(projects) >= CONFIG["max_projects"]:
-            break
-
-    total_stars = sum(r.get("stargazerCount", 0) for r in repos)
-    lang_map: dict[str, str] = {}
-    for r in repos:
-        pl = r.get("primaryLanguage")
-        if pl and pl.get("name"):
-            lang_map.setdefault(pl["name"], pl.get("color") or "#8b949e")
-    for name, color in CONFIG["extra_languages"]:
-        lang_map.setdefault(name, color)
-    languages = list(lang_map.items())
+    lat, lon, tz_name = resolve_location_geo(user.get("location") or "")
+    now = local_now(tz_name)
+    weather, is_day = fetch_weather(lat, lon, tz_name)
 
     contrib = user["contributionsCollection"]
     cal = contrib["contributionCalendar"]
-    days = [d for w in cal["weeks"] for d in w["contributionDays"]]
-    current_streak, best_streak = compute_streaks(days)
-    total_commits = contrib["totalCommitContributions"] + contrib.get("restrictedContributionsCount", 0)
-    total_prs = user["pullRequests"]["totalCount"]
+    years = contrib.get("contributionYears") or [now.year]
+    all_time_commits, all_days, this_year_total = fetch_all_time_contributions(username, years, now.year)
+    current_streak, best_streak = compute_streaks(all_days, now.strftime("%Y-%m-%d"))
 
-    recent_commits = fetch_recent_commits(username, [r["name"] for r in repos])
-    weather, is_day = fetch_weather()
-    now = local_now()
+    total_stars = sum(r.get("stargazerCount", 0) for r in repos)
+    total_prs = user["pullRequests"]["totalCount"]
+    languages = aggregate_languages(repos)
+    projects = select_projects(pinned, repos, username)
+    recent_commits = fetch_recent_commits(username, user["id"])
+    bio = build_bio(user, repos, languages, username)
+    wall_sign = (user.get("name") or user["login"]).strip()
     avatar_uri = fetch_avatar_data_uri(user.get("avatarUrl", ""))
 
-    (out_dir / "room.svg").write_text(render_room_svg(recent_commits, languages, weather, is_day, now), encoding="utf-8")
-    (out_dir / "about.svg").write_text(render_about_svg(user, total_stars, avatar_uri), encoding="utf-8")
-    (out_dir / "stats.svg").write_text(render_stats_svg(total_commits, total_prs, total_stars, best_streak), encoding="utf-8")
-    (out_dir / "projects.svg").write_text(render_projects_svg(projects), encoding="utf-8")
-    (out_dir / "activity.svg").write_text(
-        render_activity_svg(days, current_streak, best_streak, cal["totalContributions"]),
+    (out_dir / "room.svg").write_text(
+        render_room_svg(wall_sign, recent_commits, languages, weather, is_day, now),
         encoding="utf-8",
     )
-    print(f"Generated 5 SVGs in {out_dir}/ for @{username} ({weather}, {'day' if is_day else 'night'}).")
+    (out_dir / "about.svg").write_text(
+        render_about_svg(user, bio, total_stars, avatar_uri),
+        encoding="utf-8",
+    )
+    (out_dir / "stats.svg").write_text(
+        render_stats_svg(all_time_commits, total_prs, total_stars, best_streak),
+        encoding="utf-8",
+    )
+    (out_dir / "projects.svg").write_text(
+        render_projects_svg(projects),
+        encoding="utf-8",
+    )
+    (out_dir / "activity.svg").write_text(
+        render_activity_svg(cal["weeks"], current_streak, best_streak, this_year_total, now.year),
+        encoding="utf-8",
+    )
+    print(
+        f"Generated 5 SVGs in {out_dir}/ for @{username} "
+        f"({weather}, {'day' if is_day else 'night'}, {tz_name}, "
+        f"{len(languages)} langs, {len(projects)} project(s), {all_time_commits} commits)."
+    )
 
 
 if __name__ == "__main__":

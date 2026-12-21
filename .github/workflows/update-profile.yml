@@ -2,11 +2,12 @@ name: Update Profile SVGs
 
 on:
   schedule:
-    - cron: "0 */3 * * *" # every 3 hours (change to "0 * * * *" for hourly)
+    - cron: "0 * * * *" # every hour for live weather, local clock, commits, and stats
   workflow_dispatch:
   push:
     paths:
       - "scripts/generate_profile.py"
+      - ".github/workflows/update-profile.yml"
 
 permissions:
   contents: write
@@ -15,9 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -32,5 +33,4 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/*.svg
-          git diff --cached --quiet || git commit -m "chore: update profile SVGs"
-          git push
+          git diff --cached --quiet || (git commit -m "chore: update profile SVGs" && git push)
