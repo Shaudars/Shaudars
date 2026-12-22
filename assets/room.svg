@@ -7,8 +7,8 @@
       <rect x="348" y="102" width="174" height="84"/>
     </clipPath>
     <linearGradient id="sky-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#10172b"/>
-      <stop offset="100%" stop-color="#1e2948"/>
+      <stop offset="0%" stop-color="#49576e"/>
+      <stop offset="100%" stop-color="#7c8ea8"/>
     </linearGradient>
   </defs>
 
@@ -23,7 +23,7 @@
   <rect x="80" y="48" width="176" height="130" fill="#121621"/>
   <g clip-path="url(#win-clip)">
     <rect x="86" y="54" width="164" height="118" fill="url(#sky-grad)"/>
-    <rect x="96" y="74" width="38" height="10" fill="#5b677e"/><rect x="104" y="67" width="20" height="8" fill="#5b677e"/><rect x="136" y="96" width="46" height="12" fill="#5b677e"/><rect x="148" y="88" width="22" height="9" fill="#5b677e"/><rect x="166" y="126" width="40" height="10" fill="#5b677e"/><rect x="176" y="119" width="20" height="8" fill="#5b677e"/>
+    <rect x="96" y="74" width="38" height="10" fill="#eef2f7"/><rect x="104" y="67" width="20" height="8" fill="#eef2f7"/><rect x="136" y="96" width="46" height="12" fill="#eef2f7"/><rect x="148" y="88" width="22" height="9" fill="#eef2f7"/><rect x="166" y="126" width="40" height="10" fill="#eef2f7"/><rect x="176" y="119" width="20" height="8" fill="#eef2f7"/>
   </g>
   <rect x="165" y="54" width="6" height="118" fill="#121621"/>
   <rect x="86" y="110" width="164" height="6" fill="#121621"/>
@@ -38,8 +38,8 @@
   <!-- Clock -->
   <circle cx="720" cy="72" r="25" fill="#121621"/>
   <circle cx="720" cy="72" r="21" fill="#efe6cf"/>
-  <line x1="720" y1="72" x2="712.6" y2="80.2" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="720" y1="72" x2="729.4" y2="84.9" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="730.7" y2="74.4" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="728.0" y2="85.9" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
   <circle cx="720" cy="72" r="2.5" fill="#151926"/>
 
   <!-- Potted plant -->
