@@ -38,8 +38,8 @@
   <!-- Clock -->
   <circle cx="720" cy="72" r="25" fill="#121621"/>
   <circle cx="720" cy="72" r="21" fill="#efe6cf"/>
-  <line x1="720" y1="72" x2="714.5" y2="81.5" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="720" y1="72" x2="720.0" y2="56.0" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="722.5" y2="61.3" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="726.5" y2="86.6" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
   <circle cx="720" cy="72" r="2.5" fill="#151926"/>
 
   <!-- Potted plant -->
