@@ -23,7 +23,7 @@
   <rect x="80" y="48" width="176" height="130" fill="#121621"/>
   <g clip-path="url(#win-clip)">
     <rect x="86" y="54" width="164" height="118" fill="url(#sky-grad)"/>
-    <rect x="96" y="74" width="38" height="10" fill="#5b677e"/><rect x="104" y="67" width="20" height="8" fill="#5b677e"/><rect x="136" y="96" width="46" height="12" fill="#5b677e"/><rect x="148" y="88" width="22" height="9" fill="#5b677e"/><rect x="166" y="126" width="40" height="10" fill="#5b677e"/><rect x="176" y="119" width="20" height="8" fill="#5b677e"/>
+    <rect x="96" y="74" width="38" height="10" fill="#5b677e"/><rect x="104" y="67" width="20" height="8" fill="#5b677e"/><rect x="136" y="96" width="46" height="12" fill="#5b677e"/><rect x="148" y="88" width="22" height="9" fill="#5b677e"/><rect x="166" y="126" width="40" height="10" fill="#5b677e"/><rect x="176" y="119" width="20" height="8" fill="#5b677e"/><rect x="105" y="100" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="120" y="128" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="146" y="146" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="174" y="152" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="206" y="140" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="226" y="118" width="2" height="9" fill="#89c4f4" opacity="0.85"/><rect x="190" y="92" width="2" height="9" fill="#89c4f4" opacity="0.85"/>
   </g>
   <rect x="165" y="54" width="6" height="118" fill="#121621"/>
   <rect x="86" y="110" width="164" height="6" fill="#121621"/>
@@ -38,8 +38,8 @@
   <!-- Clock -->
   <circle cx="720" cy="72" r="25" fill="#121621"/>
   <circle cx="720" cy="72" r="21" fill="#efe6cf"/>
-  <line x1="720" y1="72" x2="719.5" y2="61.0" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
-  <line x1="720" y1="72" x2="712.0" y2="58.1" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="729.1" y2="78.2" stroke="#151926" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="720" y1="72" x2="731.9" y2="61.3" stroke="#151926" stroke-width="2" stroke-linecap="round"/>
   <circle cx="720" cy="72" r="2.5" fill="#151926"/>
 
   <!-- Potted plant -->
